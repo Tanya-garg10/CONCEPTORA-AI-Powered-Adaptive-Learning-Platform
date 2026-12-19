@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import type {
   AdaptiveExplanation,
   AssessmentQuestion,
@@ -14,7 +13,8 @@ import type {
   VisualExplanation,
 } from '../src/types/learning.ts';
 
-const MODEL_NAME = 'gemini-2.5-flash';
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const MODEL_NAME = process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-2.5-flash';
 
 export class AiServiceError extends Error {
   code: string;
@@ -28,22 +28,19 @@ export class AiServiceError extends Error {
 }
 
 export function isAiConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  return Boolean(process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim().length > 0);
 }
 
-function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+function getApiKey(): string {
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     throw new AiServiceError(
-      'Live AI generation is unavailable because GEMINI_API_KEY is not configured on the server. Use the labeled Photosynthesis Sample Journey to test every adaptive step.',
+      'Live AI generation is unavailable because OPENROUTER_API_KEY is not configured on the server. Use the labeled Photosynthesis Sample Journey to test every adaptive step.',
       'MISSING_API_KEY',
       503
     );
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-  });
+  return apiKey;
 }
 
 function sleep(ms: number) {
@@ -55,16 +52,16 @@ function classifyUpstreamError(err: unknown): AiServiceError {
   const raw = err instanceof Error ? err.message : String(err);
   const status = (err as { status?: number })?.status;
 
-  if (status === 400 && /API_KEY_INVALID/i.test(raw)) {
+  if (status === 400 && /API_KEY_INVALID|invalid.*key|No auth credentials/i.test(raw)) {
     return new AiServiceError(
-      'The configured GEMINI_API_KEY appears invalid. Please check your secret in Settings > Secrets.',
+      'The configured OPENROUTER_API_KEY appears invalid. Please check your environment variable.',
       'API_KEY_INVALID',
       400
     );
   }
-  if (status === 403 || /PERMISSION_DENIED/i.test(raw)) {
+  if (status === 401 || status === 403) {
     return new AiServiceError(
-      'Gemini API access was denied. Verify your GEMINI_API_KEY permissions in Settings > Secrets.',
+      'AI provider access was denied. Verify your OPENROUTER_API_KEY.',
       'PERMISSION_DENIED',
       403
     );
@@ -106,31 +103,51 @@ async function runStructuredInteraction<T>(opts: {
   schema: Record<string, unknown>;
   thinkingLevel?: 'low' | 'medium' | 'high';
 }): Promise<T> {
-  const ai = getAiClient();
+  const apiKey = getApiKey();
   let lastErr: unknown;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
-      const interaction = await Promise.race([
-        ai.interactions.create({
+      const response = await fetch(OPENROUTER_URL, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          'HTTP-Referer': process.env.APP_URL || 'https://conceptora.app',
+          'X-Title': 'CONCEPTORA',
+        },
+        body: JSON.stringify({
           model: MODEL_NAME,
-          input: opts.input,
-          system_instruction: opts.systemInstruction,
-          generation_config: opts.thinkingLevel ? { thinking_level: opts.thinkingLevel } : undefined,
+          messages: [
+            { role: 'system', content: opts.systemInstruction },
+            { role: 'user', content: opts.input },
+          ],
           response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: opts.schema,
+            type: 'json_schema',
+            json_schema: { name: 'conceptora_response', schema: opts.schema },
           },
-          store: false,
+          reasoning: opts.thinkingLevel ? { effort: opts.thinkingLevel } : undefined,
+          temperature: 0.7,
         }),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('UPSTREAM_TIMEOUT')), 45000);
-        }),
-      ]);
+      });
 
-      const rawText = interaction.output_text?.trim();
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        const message =
+          (errBody as { error?: { message?: string } })?.error?.message ||
+          `OpenRouter request failed with status ${response.status}`;
+        const err = new Error(message) as Error & { status?: number };
+        err.status = response.status;
+        throw err;
+      }
+
+      const payload = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const rawText = payload.choices?.[0]?.message?.content?.trim();
       if (!rawText) {
         throw new AiServiceError('Empty structured response received from AI.', 'EMPTY_RESPONSE', 502);
       }
@@ -138,6 +155,9 @@ async function runStructuredInteraction<T>(opts: {
       return JSON.parse(cleanJson) as T;
     } catch (err) {
       lastErr = err;
+      if ((err as Error)?.name === 'AbortError') {
+        lastErr = new Error('UPSTREAM_TIMEOUT');
+      }
       const status = (err as { status?: number })?.status;
       const isRetryable = status === 429 || (status !== undefined && status >= 500);
       if (isRetryable && attempt < 1) {
@@ -146,7 +166,7 @@ async function runStructuredInteraction<T>(opts: {
       }
       break;
     } finally {
-      if (timer) clearTimeout(timer);
+      clearTimeout(timer);
     }
   }
 

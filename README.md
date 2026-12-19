@@ -45,7 +45,7 @@ You can switch modes at any time without losing progress.
 
 - **PDF input**: upload selectable-text PDFs (up to 10 MB), extract text with `unpdf`, and pick specific sections. Scanned or image-only PDFs are detected and declined (no OCR yet).
 - **Authentication and Guest Mode**: sign up, log in, and log out (`scrypt` password hashing and HMAC-signed `HttpOnly` cookies), or start right away as a guest.
-- **Photosynthesis sample journey**: a pre-authored demo, labeled as sample content, that walks through all four modes, prerequisite mapping, the Hindi Language Bridge, misconception detection, adaptive re-teaching, and reassessment. It works without a `GEMINI_API_KEY`.
+- **Photosynthesis sample journey**: a pre-authored demo, labeled as sample content, that walks through all four modes, prerequisite mapping, the Hindi Language Bridge, misconception detection, adaptive re-teaching, and reassessment. It works without an `OPENROUTER_API_KEY`.
 
 ## Innovation Modules
 
@@ -78,7 +78,7 @@ git clone https://github.com/Tanya-garg10/CONCEPTORA-AI-Powered-Adaptive-Learnin
 cd CONCEPTORA-AI-Powered-Adaptive-Learning-Platform
 npm install
 cp .env.example .env     # on Windows PowerShell: Copy-Item .env.example .env
-# edit .env and set GEMINI_API_KEY
+# edit .env and set OPENROUTER_API_KEY
 npm run dev
 ```
 
@@ -97,7 +97,8 @@ Defined in `.env.example`:
 
 | Variable | Description |
 | --- | --- |
-| `GEMINI_API_KEY` | Google Gemini API key. Used server-side only and never sent to the browser. |
+| `OPENROUTER_API_KEY` | OpenRouter API key. Used server-side only and never sent to the browser. |
+| `OPENROUTER_MODEL` | Optional OpenRouter model slug. Defaults to `google/gemini-2.5-flash`. |
 | `APP_URL` | URL where the app is hosted. |
 | `PORT` | Optional. Server port, default `3000`. |
 
