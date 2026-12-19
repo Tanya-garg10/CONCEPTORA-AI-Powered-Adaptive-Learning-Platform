@@ -1,0 +1,6 @@
+{
+  "name": "CONCEPTORA",
+  "description": "One Concept. Multiple Ways to Understand. An AI-powered adaptive learning platform that transforms concepts into Story, Visual, Real-Life, and Simple Language modes with an intelligent Understanding Loop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

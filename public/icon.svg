@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CONCEPTORA icon">
+  <rect width="512" height="512" rx="112" fill="#5B45E0" />
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-opacity="0.28" />
+  <path d="M256 126 C185 126 128 184 128 256 C128 328 185 386 256 386 C298 386 336 365 360 332" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" />
+  <circle cx="256" cy="256" r="30" fill="#FDF4EE" />
+  <circle cx="352" cy="182" r="20" fill="#E7E2FA" />
+  <path d="M282 238 L334 196" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+</svg>
