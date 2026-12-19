@@ -137,6 +137,7 @@ app.post('/api/pdf/extract', (req, res) => {
 
 // AI Learning Endpoints
 function handleAiError(err: unknown, res: express.Response) {
+  console.error('[ai-error]', err);
   if (err instanceof AiServiceError) {
     return res.status(err.statusCode).json({ error: err.message, code: err.code });
   }

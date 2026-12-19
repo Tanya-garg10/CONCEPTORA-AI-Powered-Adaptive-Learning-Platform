@@ -170,6 +170,7 @@ async function runStructuredInteraction<T>(opts: {
     }
   }
 
+  console.error('[openrouter-upstream]', lastErr);
   throw classifyUpstreamError(lastErr);
 }
 
