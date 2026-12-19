@@ -162,7 +162,19 @@ async function runStructuredInteraction<T>(opts: {
         throw new AiServiceError('Empty structured response received from AI.', 'EMPTY_RESPONSE', 502);
       }
       const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      return JSON.parse(cleanJson) as T;
+      const parsed = JSON.parse(cleanJson) as T;
+
+      const requiredKeys = (opts.schema as { required?: string[] }).required;
+      if (useJsonSchema && Array.isArray(requiredKeys) && requiredKeys.length > 0) {
+        const missing = requiredKeys.filter((k) => !(k in (parsed as Record<string, unknown>)));
+        if (missing.length > 0) {
+          console.error('[openrouter-schema-miss]', { missing, model: MODEL_NAME });
+          useJsonSchema = false;
+          lastErr = new Error(`Missing required keys: ${missing.join(', ')}`);
+          continue;
+        }
+      }
+      return parsed;
     } catch (err) {
       lastErr = err;
       if ((err as Error)?.name === 'AbortError') {
