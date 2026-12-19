@@ -14,7 +14,7 @@ import type {
 } from '../src/types/learning.ts';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
-const MODEL_NAME = process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-2.5-flash';
+const MODEL_NAME = process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-4o-mini';
 
 export class AiServiceError extends Error {
   code: string;
@@ -105,11 +105,15 @@ async function runStructuredInteraction<T>(opts: {
 }): Promise<T> {
   const apiKey = getApiKey();
   let lastErr: unknown;
+  let useJsonSchema = true;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 45000);
     try {
+      const schemaInstruction = useJsonSchema
+        ? ''
+        : `\n\nRespond ONLY with a single valid JSON object that matches this JSON Schema exactly:\n${JSON.stringify(opts.schema)}`;
       const response = await fetch(OPENROUTER_URL, {
         method: 'POST',
         signal: controller.signal,
@@ -123,12 +127,14 @@ async function runStructuredInteraction<T>(opts: {
           model: MODEL_NAME,
           messages: [
             { role: 'system', content: opts.systemInstruction },
-            { role: 'user', content: opts.input },
+            { role: 'user', content: opts.input + schemaInstruction },
           ],
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name: 'conceptora_response', schema: opts.schema },
-          },
+          response_format: useJsonSchema
+            ? {
+                type: 'json_schema',
+                json_schema: { name: 'conceptora_response', schema: opts.schema },
+              }
+            : { type: 'json_object' },
           reasoning: opts.thinkingLevel ? { effort: opts.thinkingLevel } : undefined,
           temperature: 0.7,
         }),
@@ -141,6 +147,10 @@ async function runStructuredInteraction<T>(opts: {
           `OpenRouter request failed with status ${response.status}`;
         const err = new Error(message) as Error & { status?: number };
         err.status = response.status;
+        if (useJsonSchema && response.status === 400 && /response_format|json_schema|structured/i.test(message)) {
+          useJsonSchema = false;
+          continue;
+        }
         throw err;
       }
 

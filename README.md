@@ -98,7 +98,7 @@ Defined in `.env.example`:
 | Variable | Description |
 | --- | --- |
 | `OPENROUTER_API_KEY` | OpenRouter API key. Used server-side only and never sent to the browser. |
-| `OPENROUTER_MODEL` | Optional OpenRouter model slug. Defaults to `google/gemini-2.5-flash`. |
+| `OPENROUTER_MODEL` | Optional OpenRouter model slug. Defaults to `openai/gpt-4o-mini`. |
 | `APP_URL` | URL where the app is hosted. |
 | `PORT` | Optional. Server port, default `3000`. |
 
