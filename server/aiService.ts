@@ -14,7 +14,7 @@ import type {
   VisualExplanation,
 } from '../src/types/learning.ts';
 
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-2.5-flash';
 
 export class AiServiceError extends Error {
   code: string;
